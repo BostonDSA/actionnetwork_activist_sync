@@ -63,7 +63,7 @@ def lambda_handler(event, context):
                 logger.debug(
                     'Skipping person already subscribed.',
                     extra={
-                        'emails': [email['address'] for email in hood_an_person['email_addresses']]
+                        'emails': [email.get('address') for email in hood_an_person['email_addresses']]
                     })
                 existing += 1
             else:
@@ -74,7 +74,7 @@ def lambda_handler(event, context):
                 logger.info(
                     'New person subscribed to neighborhood.',
                         extra={
-                            'emails': [email['address'] for email in action_network_person['email_addresses']],
+                            'emails': [email.get('address') for email in action_network_person['email_addresses']],
                             'report': report['name']
                         })
 
