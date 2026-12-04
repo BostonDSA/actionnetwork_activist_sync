@@ -111,6 +111,15 @@ class FieldMapper:
 
         return is_member
 
+    def get_is_active_member(self):
+        """True for 'Member' and 'Member in Good Standing', the statuses that get a login"""
+
+        status = self.exported_person.get('membership_status', default='') or ''
+        return status.strip().lower() in ('member', 'member in good standing')
+
+    def get_expiry_year(self):
+        return str(self.exported_person.get('xdate', default='') or '')[:4]
+
     def get_custom_fields(self):
         """Formats custom fields"""
 

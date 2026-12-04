@@ -3,6 +3,8 @@ from tenacity import Retrying, stop_after_attempt, wait_fixed
 
 from actionnetwork_activist_sync.field_mapper import FieldMapper
 
+KEEP_ACTIVE_GROUP = 'keep-active'
+
 class KeycloakService:
     """
     A service class that interacts with the lower level keycloak API
@@ -54,12 +56,18 @@ class KeycloakService:
         if keycloak_user:
             raise ValueError('Username exists')
 
-    def update_user(self, field_mapper: FieldMapper, keycloak_user: dict):
+    def is_kept_active(self, keycloak_user_id: str) -> bool:
+        """True if the user is in the group that the sync never deactivates"""
+        groups = self.keycloak.get_user_groups(user_id=keycloak_user_id)
+        return any(g.get('name') == KEEP_ACTIVE_GROUP for g in groups)
+
+    def update_user(self, field_mapper: FieldMapper, keycloak_user: dict, enabled: bool = True):
         """Updates an existing user.
 
         Args:
             field_mapper: the raw user data from a CSV
             keycloak_user: the already found user in keycloak
+            enabled: whether the account should be active
         """
         keycloak_user_id = keycloak_user['id']
         username = keycloak_user['username']
@@ -76,7 +84,7 @@ class KeycloakService:
                 "email": field_mapper.get_email(),
                 "firstName": field_mapper.get_first_name(),
                 "lastName": field_mapper.get_last_name(),
-                "enabled": True,
+                "enabled": enabled,
                 "emailVerified": True
             }
         )

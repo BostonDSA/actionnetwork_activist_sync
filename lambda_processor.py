@@ -38,6 +38,7 @@ def lambda_handler(event, context):
         })
 
     dry_run = os.environ.get('DRY_RUN') != '0'
+    deactivate_non_members = os.environ.get('KEYCLOAK_DEACTIVATE_NON_MEMBERS') == '1'
 
     api_key = get_secret('ACTIONNETWORK_API_KEY')
 
@@ -116,16 +117,31 @@ def lambda_handler(event, context):
             #region keycloak
             keycloak_user = keycloak.get_user_by_email(item.email)
 
+            is_active_member = field_mapper.get_is_active_member()
+
             if keycloak_user:
                 logger.info('Updating keycloak', extra={
                     'keycloak_user_id': keycloak_user
                 })
 
+                enabled = True
+                if not is_active_member:
+                    enabled = keycloak_user.get('enabled', True)
+                    if enabled and not keycloak.is_kept_active(keycloak_user['id']):
+                        logger.info(
+                            'Deactivating keycloak user' if deactivate_non_members else 'Would deactivate keycloak user',
+                            extra={
+                                'keycloak_user_id': keycloak_user['id'],
+                                'expiry_year': field_mapper.get_expiry_year()
+                            })
+                        if deactivate_non_members:
+                            enabled = False
+
                 for attempt in Retrying(stop=stop_after_attempt(3), wait=wait_fixed(RETRY_DELAY), before_sleep=log_retry):
                     with attempt:
-                        keycloak.update_user(field_mapper, keycloak_user)
+                        keycloak.update_user(field_mapper, keycloak_user, enabled)
 
-            else:
+            elif is_active_member:
                 logger.info('Creating new user in keycloak', extra={
                     'email': item.email
                 })
@@ -133,6 +149,12 @@ def lambda_handler(event, context):
                 for attempt in Retrying(stop=stop_after_attempt(3), wait=wait_fixed(RETRY_DELAY), before_sleep=log_retry):
                     with attempt:
                         keycloak.create_user(field_mapper)
+
+            else:
+                logger.info('Not creating keycloak user for non-member', extra={
+                    'email': item.email,
+                    'expiry_year': field_mapper.get_expiry_year()
+                })
             #endregion keycloak
 
             item.status = State.PROCESSED

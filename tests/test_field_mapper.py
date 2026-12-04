@@ -89,3 +89,16 @@ class TestFieldMapper(unittest.TestCase):
             mock_rand.return_value = rand
             field_mapper = FieldMapper(Row([first, last], ['first_name', 'last_name']))
             self.assertEqual(field_mapper.generate_username(), expected)
+
+    @data(
+        ('Member in Good Standing', True),
+        ('Member', True),
+        (' member ', True),
+        ('Lapsed', False),
+        ('', False),
+        (None, False)
+    )
+    @unpack
+    def test_get_is_active_member(self, status, expected):
+        field_mapper = FieldMapper(Row([status], ['membership_status']))
+        self.assertEqual(field_mapper.get_is_active_member(), expected)
