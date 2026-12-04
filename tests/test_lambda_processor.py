@@ -6,7 +6,6 @@ from unittest.mock import Mock, patch
 from moto import mock_aws
 from lambda_local.context import Context
 
-from tenacity import RetryError
 from keycloak import KeycloakAdmin
 
 import lambda_processor
@@ -150,8 +149,9 @@ class TestProcessor(unittest.TestCase):
             'ingested_rows': 1
         }
 
-        with self.assertRaises(RetryError):
-            lambda_processor.lambda_handler(event, Context(5))
+        result = lambda_processor.lambda_handler(event, Context(5))
+        self.assertEqual(result['failed_members'], 1)
+        self.assertEqual(State.get('202101', 'kmarx@marxists.org').status, State.FAILED)
 
     @patch('random.randint', return_value=9999)
     def test_update_existing_member_username_matches_email(self, mock_rand):
@@ -205,8 +205,39 @@ class TestProcessor(unittest.TestCase):
         keycloak_service.check_username = Mock(side_effect=ValueError)
         lambda_processor.get_keycloak = lambda: keycloak_service
 
-        with self.assertRaises(RetryError):
-            lambda_processor.lambda_handler(event, Context(5))
+        result = lambda_processor.lambda_handler(event, Context(5))
+        self.assertEqual(result['failed_members'], 1)
+        self.assertEqual(State.get('202101', 'kmarx@marxists.org').status, State.FAILED)
+
+    def test_failed_member_is_skipped(self):
+        lambda_processor.RETRY_DELAY = 0
+        lambda_processor.BATCH_SIZE = 200
+
+        self.create_karl_state()
+        self.create_friedrich_state()
+
+        mock_an = Mock(ActionNetwork)
+        mock_an.get_people_by_email = Mock(return_value=[])
+        mock_an.create_person = Mock(side_effect=[ValueError] * 3 + [None])
+        lambda_processor.get_actionnetwork = lambda a: mock_an
+
+        mock_keycloak_admin = Mock(KeycloakAdmin)
+        keycloak_service = KeycloakService(mock_keycloak_admin)
+        keycloak_service.get_user_by_email = Mock(return_value=None)
+        keycloak_service.check_username = Mock()
+        lambda_processor.get_keycloak = lambda: keycloak_service
+
+        event = {
+            'batch': '202101',
+            'ingested_rows': 2
+        }
+
+        result = lambda_processor.lambda_handler(event, Context(5))
+        self.assertEqual(result['failed_members'], 1)
+        self.assertFalse(result['hasMore'])
+        self.assertEqual(State.get('202101', 'fengels@marxists.org').status, State.FAILED)
+        self.assertEqual(State.get('202101', 'kmarx@marxists.org').status, State.PROCESSED)
+        mock_keycloak_admin.create_user.assert_called_once()
 
     def create_karl_state(self):
         state = State(
