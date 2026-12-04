@@ -18,6 +18,12 @@ def lambda_handler(event, context):
 
     dry_run = os.environ.get('DRY_RUN') != '0'
 
+    if dry_run:
+        # a dry run checks every person one at a time and can't finish in the time limit,
+        # so skip the step until it's switched on with DRY_RUN=0
+        logger.info('Neighborhood sync is off (DRY_RUN is not 0), skipping.')
+        return (0, 0)
+
     api_key = get_secret('ACTIONNETWORK_API_KEY')
     hood_map = json.loads(get_secret('NEIGHBORHOOD_MAP'))
 

@@ -110,3 +110,13 @@ class TestNeighborhoods(unittest.TestCase):
         mock_an.get_person.assert_called_once_with(person_id=1)
         mock_hood_an.subscribe_person.assert_called_once_with(person)
         self.assertEqual((0,1), ret)
+
+    def test_dry_run_skips_everything(self):
+        os.environ['DRY_RUN'] = '1'
+        self.addCleanup(os.environ.__setitem__, 'DRY_RUN', '0')
+
+        lambda_neighborhoods.get_actionnetwork = Mock()
+
+        ret = lambda_neighborhoods.lambda_handler({}, Context(5))
+        lambda_neighborhoods.get_actionnetwork.assert_not_called()
+        self.assertEqual((0,0), ret)
