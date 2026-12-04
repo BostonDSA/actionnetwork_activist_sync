@@ -21,6 +21,7 @@ from actionnetwork_activist_sync.util import get_secret
 
 BATCH_SIZE = 200
 RETRY_DELAY = 5
+MAX_FAILURES_IN_A_ROW = 5
 
 def lambda_handler(event, context):
     """
@@ -57,6 +58,8 @@ def lambda_handler(event, context):
         filter_condition=State.status == State.UNPROCESSED,
         limit=BATCH_SIZE
     )
+
+    failed_in_a_row = []
 
     for item in unprocessed:
 
@@ -134,6 +137,7 @@ def lambda_handler(event, context):
 
             item.status = State.PROCESSED
             item.save()
+            failed_in_a_row = []
         except Exception as e:
             logger.error('Failed to process member, skipping', extra={
                 'email': item.email,
@@ -142,6 +146,16 @@ def lambda_handler(event, context):
             failed += 1
             item.status = State.FAILED
             item.save()
+            failed_in_a_row.append(item)
+
+            if len(failed_in_a_row) >= MAX_FAILURES_IN_A_ROW:
+                logger.error('Too many failures in a row, stopping', extra={
+                    'failed_in_a_row': len(failed_in_a_row)
+                })
+                for failed_item in failed_in_a_row:
+                    failed_item.status = State.UNPROCESSED
+                    failed_item.save()
+                raise RuntimeError('Too many failures in a row') from e
 
     logger.info('Finished processing batch of records', extra={
         'new': new,

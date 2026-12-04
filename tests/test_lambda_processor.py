@@ -239,6 +239,34 @@ class TestProcessor(unittest.TestCase):
         self.assertEqual(State.get('202101', 'kmarx@marxists.org').status, State.PROCESSED)
         mock_keycloak_admin.create_user.assert_called_once()
 
+    def test_stops_after_failures_in_a_row(self):
+        lambda_processor.RETRY_DELAY = 0
+        lambda_processor.BATCH_SIZE = 200
+        lambda_processor.MAX_FAILURES_IN_A_ROW = 2
+        self.addCleanup(setattr, lambda_processor, 'MAX_FAILURES_IN_A_ROW', 5)
+
+        self.create_karl_state()
+        self.create_friedrich_state()
+
+        mock_an = Mock(ActionNetwork)
+        mock_an.get_people_by_email = Mock(side_effect=ValueError)
+        lambda_processor.get_actionnetwork = lambda a: mock_an
+
+        mock_keycloak_admin = Mock(KeycloakAdmin)
+        keycloak_service = KeycloakService(mock_keycloak_admin)
+        lambda_processor.get_keycloak = lambda: keycloak_service
+
+        event = {
+            'batch': '202101',
+            'ingested_rows': 2
+        }
+
+        with self.assertRaises(RuntimeError):
+            lambda_processor.lambda_handler(event, Context(5))
+
+        self.assertEqual(State.get('202101', 'fengels@marxists.org').status, State.UNPROCESSED)
+        self.assertEqual(State.get('202101', 'kmarx@marxists.org').status, State.UNPROCESSED)
+
     def create_karl_state(self):
         state = State(
             '202101',
