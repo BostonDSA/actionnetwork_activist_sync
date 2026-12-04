@@ -78,7 +78,10 @@ class TestFieldMapper(unittest.TestCase):
         ('Karl', 'Marx', 9999, 'KarlM9999'), # Happy path
         ('', 'Marx', 9999, 'RoseM9999'), # No first name
         ('Karl', '', 9999, 'Karl9999'), # No last name
-        ('Karl', 'Marx', 10, 'KarlM0010') # Zero-padded
+        ('Karl', 'Marx', 10, 'KarlM0010'), # Zero-padded
+        ('Mary Ann', "O'Brien", 9999, 'MaryAnnO9999'), # Spaces and punctuation
+        ('José', 'Ñúñez', 9999, 'JoséÑ9999'), # Accents kept
+        ('(Sam)', '', 9999, 'Sam9999')
     )
     @unpack
     def test_generate_username(self, first, last, rand, expected):
