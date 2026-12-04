@@ -70,6 +70,32 @@ class TestLapsed(unittest.TestCase):
 
         del os.environ['DRY_RUN']
 
+    @mock_aws
+    def test_failed_in_cur_is_not_removed(self):
+        import lambda_lapsed
+        from actionnetwork_activist_sync.actionnetwork import ActionNetwork
+        from actionnetwork_activist_sync.state_model import State
+
+        os.environ['DRY_RUN'] = '0'
+        importlib.reload(lambda_lapsed)
+
+        State.create_table(billing_mode='PAY_PER_REQUEST')
+
+        self.create_friedrich_state(State, lambda_lapsed.cur_batch, State.PROCESSED)
+        self.create_karl_state(State, lambda_lapsed.cur_batch, State.FAILED)
+        self.create_karl_state(State, lambda_lapsed.prev_batch, State.PROCESSED)
+
+        mock_an = Mock(ActionNetwork)
+        mock_an.remove_member_by_email = Mock()
+        lambda_lapsed.get_actionnetwork = lambda a: mock_an
+
+        result = lambda_lapsed.lambda_handler({}, Context(5))
+
+        mock_an.remove_member_by_email.assert_not_called()
+        self.assertEqual(result['removed'], 0)
+
+        del os.environ['DRY_RUN']
+
     def create_karl_state(self, State, batch, status):
         state = State(
             batch,
