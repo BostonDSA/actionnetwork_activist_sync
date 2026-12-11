@@ -210,6 +210,8 @@ class TestProcessor(unittest.TestCase):
         self.assertEqual(State.get('202101', 'kmarx@marxists.org').status, State.FAILED)
 
     def test_failed_member_is_skipped(self):
+        os.environ['DRY_RUN'] = '0'
+        self.addCleanup(os.environ.__setitem__, 'DRY_RUN', '1')
         lambda_processor.RETRY_DELAY = 0
         lambda_processor.BATCH_SIZE = 200
 
