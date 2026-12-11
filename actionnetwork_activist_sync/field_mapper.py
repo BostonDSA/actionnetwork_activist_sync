@@ -4,6 +4,7 @@
 from datetime import datetime
 from decimal import Decimal
 import random
+import re
 
 class FieldMapper:
     """Map fields from ActionKit to ActionNetwork
@@ -110,6 +111,15 @@ class FieldMapper:
 
         return is_member
 
+    def get_is_active_member(self):
+        """True for 'Member' and 'Member in Good Standing', the statuses that get a login"""
+
+        status = self.exported_person.get('membership_status', default='') or ''
+        return status.strip().lower() in ('member', 'member in good standing')
+
+    def get_expiry_year(self):
+        return str(self.exported_person.get('xdate', default='') or '')[:4]
+
     def get_custom_fields(self):
         """Formats custom fields"""
 
@@ -160,11 +170,11 @@ class FieldMapper:
         # Fall back to Rose as a default first name.
         # Agate default covers case where first_name doesn't exist,
         # but not when it's None or empty.
-        first_name = self.exported_person.get('first_name', default='Rose')
+        first_name = re.sub(r'\W', '', self.exported_person.get('first_name', default='') or '')
         if not first_name:
             first_name = 'Rose'
 
-        last_initial = self.exported_person.get('last_name', default='')[:1]
+        last_initial = re.sub(r'\W', '', self.exported_person.get('last_name', default='') or '')[:1]
 
         # Add some randomness since FirstName LastIntial has collision potential
         rnd = str(random.randint(10, 9999)).zfill(4)
