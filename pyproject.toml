@@ -18,7 +18,7 @@ dependencies = [
     "python-json-logger",
     "tenacity",
     "python-dateutil",
-    "python-keycloak~=0.25.0",
+    "python-keycloak~=7.1",
 ]
 
 [dependency-groups]
