@@ -42,6 +42,16 @@ class TestFieldMapper(unittest.TestCase):
         actual = field_mapper.get_postal_code()
         self.assertEqual(expected, actual)
 
+    def test_current_national_address_columns(self):
+        field_mapper = FieldMapper(Row(
+            ['1 Main St', 'Boston', 'MA', '2111'],
+            ['address1', 'city', 'state', 'zip']))
+        person = field_mapper.get_actionnetwork_person()
+        self.assertEqual(['1 Main St'], person['address'])
+        self.assertEqual('Boston', person['city'])
+        self.assertEqual('MA', person['state'])
+        self.assertEqual('02111', person['postal_code'])
+
     def test_overrides_basic_field(self):
         field_mapper = FieldMapper(Row(['Test'], ['given_name']))
         field_mapper.overrides = {'given_name': 'NewName'}
@@ -55,7 +65,10 @@ class TestFieldMapper(unittest.TestCase):
         self.assertEqual('6176666666', person['custom_fields']['Phone'])
 
     @data(
-        ('mailing_address2', 'Apt 123', 'Address Line 2', 'Apt 123')
+        ('mailing_address2', 'Apt 123', 'Address Line 2', 'Apt 123'),
+        ('address2', 'Apt 123', 'Address Line 2', 'Apt 123'),
+        ('mailing_pref', 'Yes', 'Mail Preference', 'Yes'),
+        ('union_name', 'Some Workers Union (SWU)', 'union_name', 'Some Workers Union SWU')
     )
     @unpack
     def test_get_custom_fields(self, key, value, expected_key, expected_value):
